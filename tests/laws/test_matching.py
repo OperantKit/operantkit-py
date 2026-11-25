@@ -43,7 +43,7 @@ Herrnstein, R. J. (1961). Relative and absolute strength of response as a
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -117,33 +117,47 @@ def post_changeover_times(record: Record) -> list[float]:
     return out
 
 
-def pool(records: list[Record]) -> Condition:
-    responses = tuple(sum(rec.count(k)[0] for rec in records) for k in (0, 1))
-    reinforcers = tuple(sum(rec.count(k)[1] for rec in records) for k in (0, 1))
-    gaps = [g for rec in records for g in post_changeover_times(rec)]
-    return Condition(responses, reinforcers, min(gaps, default=float("inf")), len(gaps))
+def session_counts(record: Record) -> Condition:
+    gaps = post_changeover_times(record)
+    (b0, r0), (b1, r1) = record.count(0), record.count(1)
+    return Condition((b0, b1), (r0, r1), min(gaps, default=float("inf")), len(gaps))
 
 
-def run_experiment(
-    new_subject: Callable[[int], object], *, carry: bool, sessions: int, pooled: int
-) -> MatchingMeasures:
-    """Run the three conditions; ``carry`` keeps one subject throughout."""
+def combine(sessions: Sequence[Condition]) -> Condition:
+    """Add the counts of several sessions."""
+    return Condition(
+        tuple(sum(s.responses[k] for s in sessions) for k in (0, 1)),
+        tuple(sum(s.reinforcers[k] for s in sessions) for k in (0, 1)),
+        min((s.shortest_post_changeover_s for s in sessions), default=float("inf")),
+        sum(s.post_changeover_reinforcers for s in sessions),
+    )
+
+
+def run_sessions(
+    new_subject: Callable[[int], object], *, carry: bool, sessions: int
+) -> list[list[Condition]]:
+    """Run the three conditions session by session; ``carry`` keeps one subject throughout."""
     subject = new_subject(0) if carry else None
     conditions = []
     for c, (a_s, b_s) in enumerate(CONDITIONS):
-        records = []
+        rows = []
         for s in range(sessions):
             current = subject if carry else new_subject(c * sessions + s)
-            records.append(
-                run_session(
-                    condition_dsl(a_s, b_s, s),
-                    current,
-                    reinforcers=REINFORCERS,
-                    reinforcer_duration_s=REINFORCER_DURATION_S,
-                    operanda=2,
-                )
+            record = run_session(
+                condition_dsl(a_s, b_s, s),
+                current,
+                reinforcers=REINFORCERS,
+                reinforcer_duration_s=REINFORCER_DURATION_S,
+                operanda=2,
             )
-        conditions.append(pool(records[-pooled:]))
+            rows.append(session_counts(record))
+        conditions.append(rows)
+    return conditions
+
+
+def measure(sessions: Sequence[Sequence[Condition]], *, pooled: int) -> MatchingMeasures:
+    """Pool the last ``pooled`` sessions of each condition and fit the matching law."""
+    conditions = [combine(rows[-pooled:]) for rows in sessions]
     fit = estimate_matching_parameters(
         [c.responses[0] / c.responses[1] for c in conditions],
         [c.reinforcers[0] / c.reinforcers[1] for c in conditions],
@@ -151,46 +165,38 @@ def run_experiment(
     return MatchingMeasures(tuple(conditions), fit.sensitivity, fit.bias, fit.r_squared)
 
 
-def _carried(make: Callable[[int], object]) -> list[MatchingMeasures]:
-    # One subject carries its allocation through the three conditions.
-    return [
-        run_experiment(lambda _, seed=seed: make(seed), carry=True, sessions=SESSIONS, pooled=POOLED)
-        for seed in SEEDS
-    ]
-
-
-def _poisson() -> list[MatchingMeasures]:
-    # Memoryless: history does not matter, so one session per condition.
-    return [
-        run_experiment(
-            lambda i, seed=seed: MultiVirtualSubject(
-                [0.5, 0.5], [1000 * seed + 2 * i, 1000 * seed + 2 * i + 1]
-            ),
-            carry=False,
-            sessions=1,
-            pooled=1,
-        )
-        for seed in SEEDS
-    ]
-
-
-SUBJECTS: dict[str, Callable[[], list[MatchingMeasures]]] = {
-    "MatchingSubject": lambda: _carried(
-        lambda seed: MatchingSubject(rate_hz=1.0, stay=0.5, seed=seed)
+# One subject carries its allocation through the three conditions.
+CARRIED: dict[str, Callable[[int], object]] = {
+    "MatchingSubject": lambda seed: MatchingSubject(rate_hz=1.0, stay=0.5, seed=seed),
+    "RaCSubject": lambda seed: RaCSubject(
+        session_s=RAC_SESSION_S, initial_rate_per_min=RAC_INITIAL_RATE_PER_MIN, seed=seed
     ),
-    "RaCSubject": lambda: _carried(
-        lambda seed: RaCSubject(
-            session_s=RAC_SESSION_S, initial_rate_per_min=RAC_INITIAL_RATE_PER_MIN, seed=seed
-        )
-    ),
-    "VirtualSubject": _poisson,
 }
+# Memoryless: history does not matter, so a new subject for each session.
+MEMORYLESS: dict[str, Callable[[int, int], object]] = {
+    "VirtualSubject": lambda seed, i: MultiVirtualSubject(
+        [0.5, 0.5], [1000 * seed + 2 * i, 1000 * seed + 2 * i + 1]
+    ),
+}
+SUBJECTS = (*CARRIED, *MEMORYLESS)
+
+
+@cache
+def subject_sessions(subject: str, seed: int, sessions: int) -> list[list[Condition]]:
+    """Counts per condition and session of ``subject`` (computed once per process)."""
+    if subject in CARRIED:
+        return run_sessions(lambda _: CARRIED[subject](seed), carry=True, sessions=sessions)
+    return run_sessions(
+        lambda i: MEMORYLESS[subject](seed, i), carry=False, sessions=sessions
+    )
 
 
 @cache
 def results(subject: str) -> list[MatchingMeasures]:
     """Measures of ``subject`` under each seed (computed once per process)."""
-    return SUBJECTS[subject]()
+    # One session per condition is enough for a memoryless subject.
+    sessions, pooled = (SESSIONS, POOLED) if subject in CARRIED else (1, 1)
+    return [measure(subject_sessions(subject, seed, sessions), pooled=pooled) for seed in SEEDS]
 
 
 @pytest.fixture(scope="module")
@@ -198,16 +204,22 @@ def poisson() -> list[MatchingMeasures]:
     return results("VirtualSubject")
 
 
-def check_sensitivity(subject: str) -> tuple[bool, str]:
-    """M1: 0.83 <= a <= 1.11."""
-    v = [r.sensitivity for r in results(subject)]
+def judge_sensitivity(v: Sequence[float]) -> tuple[bool, str]:
+    """M1: 0.83 <= a <= 1.11 for every seed."""
     return all(SENSITIVITY_LOW <= a <= SENSITIVITY_HIGH for a in v), spread(v)
 
 
-def check_deviation(subject: str) -> tuple[bool, str]:
+def judge_deviation(v: Sequence[float]) -> tuple[bool, str]:
     """M2: relative responses within 0.10 of relative reinforcers in every condition."""
-    v = [c.deviation for r in results(subject) for c in r.conditions]
     return max(v) <= MAX_DEVIATION, spread(v)
+
+
+def check_sensitivity(subject: str) -> tuple[bool, str]:
+    return judge_sensitivity([r.sensitivity for r in results(subject)])
+
+
+def check_deviation(subject: str) -> tuple[bool, str]:
+    return judge_deviation([c.deviation for r in results(subject) for c in r.conditions])
 
 
 CHECKS = {"M1": check_sensitivity, "M2": check_deviation}
