@@ -7,6 +7,9 @@ the strict expected failures of ``expectations.py``, or the subjects of a
 check that the control passes too. Pass/fail thresholds are not part of a
 grid: they stay at the values the law tests use.
 
+A check sees only the axes it names, and it is judged once for each
+combination of their values.
+
 A measure that cannot be computed (for example the logarithm of a ratio with
 a zero) makes the verdict on that subject *not computable* (``None``); the
 values that could be computed are still recorded. Verdicts are combined so
@@ -17,6 +20,7 @@ otherwise ``None`` when a part is ``None``.
 from __future__ import annotations
 
 import json
+import math
 import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -24,7 +28,13 @@ from itertools import product
 from pathlib import Path
 from typing import Any
 
+from conftest import SEEDS
 from expectations import CONTROL, PREDICTS, SUBJECTS, expectation
+
+# Sets of ten subject seeds; the first is the one the law tests use.
+SEED_SETS = {
+    f"{s[0]}-{s[-1]}": s for s in (SEEDS, tuple(range(10, 20)), tuple(range(20, 30)))
+}
 
 Point = Mapping[str, Any]
 # What identifies a run of a subject, for example (seed, sessions).
@@ -117,8 +127,16 @@ class Law:
         """The part of a point the check depends on."""
         return tuple(point[name] for name in self.checks[check].axes)
 
+    def judged_key(self, point: Point) -> RunKey:
+        """The part of a point the judgement of the law depends on."""
+        judged = {name for check in self.checks.values() if check.true for name in check.axes}
+        return tuple(point[a.name] for a in self.axes if a.name in judged)
+
 
 def rounded(value: Any) -> Any:
+    """Floats to six decimals; those JSON has no number for as ``"inf"``, ``"-inf"``, ``"nan"``."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
     if isinstance(value, (list, tuple)):
         return [rounded(v) for v in value]
     return round(value, 6) if isinstance(value, float) else value
@@ -163,13 +181,25 @@ def judge_check(check: Check, point: Point, source: Source) -> dict:
     }
 
 
-def evaluate(law: Law, points: Sequence[Point], source: Source) -> list[dict]:
-    """Judge the law at each point."""
-    rows = []
+def evaluate(
+    law: Law,
+    points: Sequence[Point],
+    source: Source,
+    progress: Callable[[int], None] = lambda n: None,
+) -> list[dict]:
+    """Judge the law at each point; ``progress`` gets the number of points done."""
+    rows: list[dict] = []
+    done: dict[tuple[str, RunKey], dict] = {}
     for point in points:
-        checks = {name: judge_check(check, point, source) for name, check in law.checks.items()}
+        checks = {}
+        for name, check in law.checks.items():
+            key = (name, law.effective_key(name, point))
+            if key not in done:
+                done[key] = judge_check(check, {a: point[a] for a in check.axes}, source)
+            checks[name] = done[key]
         judged = [checks[name]["holds"] for name, check in law.checks.items() if check.true]
         rows.append({"point": dict(point), "holds": all_of(judged), "checks": checks})
+        progress(len(rows))
     return rows
 
 
@@ -183,7 +213,10 @@ def _tally(values: Sequence[bool | None], yes: str, no: str) -> dict[str, int]:
 
 
 def summarize(law: Law, rows: Sequence[dict]) -> dict:
-    """Counts per check (over the points that differ in its axes), law, and tracked subject."""
+    """Counts per law, check and tracked subject.
+
+    Each is counted over the points that differ in the axes it depends on.
+    """
     checks, tracked = {}, {}
     for name, check in law.checks.items():
         distinct = {law.effective_key(name, r["point"]): r["checks"][name] for r in rows}.values()
@@ -194,8 +227,9 @@ def summarize(law: Law, rows: Sequence[dict]) -> dict:
                 s: _tally([c["subjects"][s]["ok"] for c in distinct], "passed", "failed")
                 for s in check.tracked
             }
+    laws = {law.judged_key(r["point"]): r["holds"] for r in rows}.values()
     return {
-        "law": _tally([r["holds"] for r in rows], "held", "broken"),
+        "law": _tally(list(laws), "held", "broken"),
         "checks": checks,
         "tracked": tracked,
     }

@@ -144,7 +144,22 @@ def wins(a: Sequence[float], b: Sequence[float]) -> int:
     return sum(1 for x, y in zip(a, b, strict=True) if x > y)
 
 
+def judge_order(levels: Sequence[Sequence[float]]) -> tuple[bool, list[int]]:
+    """Each level above the next in at least 9 of the 10 seeds; also the seeds per step."""
+    steps = [wins(lo, hi) for lo, hi in zip(levels, levels[1:])]
+    return all(k >= PASS_SEEDS for k in steps), steps
+
+
 # --- P1: punishment intensity -------------------------------------------------
+
+
+def punished_policy(subject: str, punishment: float, seed: int) -> tuple[Any, Policy]:
+    """The environment and the (trained) subject's policy."""
+    env = make_punished_vi_env(mean=VI_MEAN_S, punishment=punishment)
+    if subject != "q":
+        return env, random_policy
+    q = train_q(env, episodes=EPISODES, seed=seed, state=fi_state, n_states=FI_N_STATES)
+    return env, q_policy(q, fi_state)
 
 
 def punished_sessions(subject: str) -> dict[float, list[Session]]:
@@ -152,31 +167,38 @@ def punished_sessions(subject: str) -> dict[float, list[Session]]:
     for p in (0.0, *PUNISHMENTS):
         rows = []
         for seed in SEEDS:
-            env = make_punished_vi_env(mean=VI_MEAN_S, punishment=p)
-            if subject == "q":
-                q = train_q(env, episodes=EPISODES, seed=seed, state=fi_state, n_states=FI_N_STATES)
-                policy = q_policy(q, fi_state)
-            else:
-                policy = random_policy
+            env, policy = punished_policy(subject, p, seed)
             rows.append(run(env, policy, EVAL_SEED_OFFSET + seed))
         out[p] = rows
     return out
 
 
+def suppression_ratio(base: Session, cur: Session) -> float:
+    return analyze_punishment(
+        base.responses,
+        cur.responses,
+        DURATION_S,
+        DURATION_S,
+        punisher_times=cur.shocks,
+    ).suppression_ratio
+
+
 def suppression(sessions: dict[float, list[Session]]) -> dict[float, list[float]]:
-    out = {}
-    for p in PUNISHMENTS:
-        out[p] = [
-            analyze_punishment(
-                base.responses,
-                cur.responses,
-                DURATION_S,
-                DURATION_S,
-                punisher_times=cur.shocks,
-            ).suppression_ratio
+    return {
+        p: [
+            suppression_ratio(base, cur)
             for base, cur in zip(sessions[0.0], sessions[p], strict=True)
         ]
-    return out
+        for p in PUNISHMENTS
+    }
+
+
+def judge_suppression(levels: Sequence[Sequence[float]]) -> tuple[bool, str]:
+    """P1: suppression ratios per intensity, weakest first, fall by seeds and in the median."""
+    ok, steps = judge_order(levels)
+    medians = [median(v) for v in levels]
+    detail = f"seeds {steps} of {len(levels[0])}, medians {[round(m, 3) for m in medians]}"
+    return ok and medians == sorted(medians, reverse=True), detail
 
 
 @pytest.fixture(scope="module")
@@ -217,11 +239,8 @@ def test_punishment_suppression_falls_with_intensity(
     for p in PUNISHMENTS:
         print(f"p={p:g} suppression ratio {spread(ratios[p])}")
     print("Azrin (1960) stable values: about 0.32 at 50 V, 0.05 at 100 V (not judged)")
-    for lo, hi in zip(PUNISHMENTS, PUNISHMENTS[1:]):
-        k = wins(ratios[lo], ratios[hi])
-        assert k >= PASS_SEEDS, f"{lo:g} > {hi:g} in {k}/10 seeds"
-    medians = [median(ratios[p]) for p in PUNISHMENTS]
-    assert medians == sorted(medians, reverse=True), medians
+    ok, detail = judge_suppression([ratios[p] for p in PUNISHMENTS])
+    assert ok, detail
 
 
 def test_punishment_random_control_is_not_suppressed(
@@ -259,36 +278,42 @@ def expected_shock_steps(
     return out
 
 
+def avoidance_policy(subject: str, rs: float, seed: int) -> tuple[Any, Policy]:
+    """The environment and the (trained) subject's policy."""
+    env = make_sidman_env(rs=rs, ss=SS_S, response_cost=AVOID_RESPONSE_COST)
+    if subject != "q":
+        return env, random_policy if subject == "random" else never_policy
+    q = train_q(env, episodes=EPISODES, seed=seed, state=avoid_state, n_states=AVOID_N_STATES)
+    return env, q_policy(q, avoid_state)
+
+
 def avoidance_sessions(subject: str) -> dict[float, list[Session]]:
     out: dict[float, list[Session]] = {}
     for rs in RS_LEVELS:
         rows = []
         for seed in SEEDS:
-            env = make_sidman_env(rs=rs, ss=SS_S, response_cost=AVOID_RESPONSE_COST)
-            if subject == "q":
-                q = train_q(
-                    env, episodes=EPISODES, seed=seed, state=avoid_state, n_states=AVOID_N_STATES
-                )
-                policy = q_policy(q, avoid_state)
-            elif subject == "random":
-                policy = random_policy
-            else:
-                policy = never_policy
+            env, policy = avoidance_policy(subject, rs, seed)
             rows.append(run(env, policy, EVAL_SEED_OFFSET + seed))
         out[rs] = rows
     return out
 
 
+def avoidance_rate(session: Session) -> float:
+    """Responses per minute."""
+    return analyze_avoidance(
+        session.responses, session.shocks, DURATION_S, shock_shock_interval=SS_S
+    ).response_rate
+
+
 def response_rates(sessions: dict[float, list[Session]]) -> dict[float, list[float]]:
-    return {
-        rs: [
-            analyze_avoidance(
-                s.responses, s.shocks, DURATION_S, shock_shock_interval=SS_S
-            ).response_rate
-            for s in rows
-        ]
-        for rs, rows in sessions.items()
-    }
+    return {rs: [avoidance_rate(s) for s in rows] for rs, rows in sessions.items()}
+
+
+def judge_avoidance(levels: Sequence[Sequence[float]]) -> tuple[bool, str]:
+    """A1: response rates per R-S interval, shortest first, fall by seeds."""
+    ok, steps = judge_order(levels)
+    medians = [round(median(v), 3) for v in levels]
+    return ok, f"seeds {steps} of {len(levels[0])}, medians {medians}"
 
 
 @pytest.fixture(scope="module")
@@ -331,9 +356,8 @@ def test_avoidance_rate_falls_as_response_shock_interval_lengthens(
     rates = response_rates(q_avoidance)
     for rs in RS_LEVELS:
         print(f"R-S {rs:g} s response rate {spread(rates[rs])} per min")
-    for lo, hi in zip(RS_LEVELS, RS_LEVELS[1:]):
-        k = wins(rates[lo], rates[hi])
-        assert k >= PASS_SEEDS, f"R-S {lo:g} > {hi:g} in {k}/10 seeds"
+    ok, detail = judge_avoidance([rates[rs] for rs in RS_LEVELS])
+    assert ok, detail
 
 
 def test_avoidance_random_control_rate_does_not_follow_the_interval(

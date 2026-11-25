@@ -38,9 +38,8 @@ from collections.abc import Sequence
 from itertools import combinations
 from statistics import fmean, median
 
-from conftest import SEEDS
 from expectations import MATCHING
-from multiverse_grid import Axis, Check, Law, Point, roles
+from multiverse_grid import SEED_SETS, Axis, Check, Law, Point, roles
 from session_analyzer.analytics.matching import estimate_matching_parameters
 from test_matching import (
     CARRIED,
@@ -62,9 +61,6 @@ RATIO_OF_SUMS = "ratio of sums"
 MEAN_OF_SESSIONS = "mean of sessions"
 LEAST_SQUARES = "least squares"
 THEIL_SEN = "Theil-Sen"
-SEED_SETS = {
-    f"{s[0]}-{s[-1]}": s for s in (SEEDS, tuple(range(10, 20)), tuple(range(20, 30)))
-}
 
 
 def ratios(sessions: Sessions, how: str) -> tuple[list[float], list[float]] | None:

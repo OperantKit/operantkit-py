@@ -282,7 +282,7 @@ def test_the_summary_counts_held_broken_and_not_computable_points() -> None:
     assert by_factor[0]["holds"] is None
     s = summarize(law, rows)
     assert s["checks"]["C"] == {"points": 3, "held": 1, "broken": 1, "not_computable": 1}
-    assert s["law"] == {"points": 6, "held": 2, "broken": 2, "not_computable": 2}
+    assert s["law"] == {"points": 3, "held": 1, "broken": 1, "not_computable": 1}
 
 
 def test_one_value_that_cannot_be_computed_is_not_dropped() -> None:
@@ -349,7 +349,7 @@ def test_a_tracked_subject_is_summarized_apart() -> None:
     law = toy_law(T=tracked, C=toy_check())
     s = summarize(law, evaluate(law, law.points(), toy_source))
     assert list(s["checks"]) == ["C"]
-    assert s["law"]["held"] == 2
+    assert s["law"]["held"] == 1
     assert s["tracked"] == {
         "T": {RAC: {"points": 3, "failed": 1, "passed": 1, "not_computable": 1}}
     }
@@ -363,6 +363,25 @@ def test_the_verdict_and_the_margin_see_the_point() -> None:
     )
     row = at_current(law)["checks"]["C"]["subjects"][TRUE]
     assert (row["ok"], row["margin"]) == (True, 1.0)
+
+
+def test_a_check_is_judged_once_per_combination_of_its_axes_and_sees_no_other_axis() -> None:
+    seen: list[dict] = []
+
+    def verdict(values: object, point: dict) -> tuple[bool, str]:
+        seen.append(dict(point))
+        return True, ""
+
+    law = toy_law(C=toy_check(true=(TRUE,), verdict=verdict))
+    evaluate(law, law.points(), lambda *_: 1.0)
+    # Two subjects at the two computable values of the only axis the check names.
+    assert seen == [{"factor": 1}, {"factor": 1}, {"factor": -1}, {"factor": -1}]
+
+
+def test_a_value_json_cannot_hold_is_recorded_as_text() -> None:
+    law = toy_law(C=toy_check(measure=lambda runs, point: [math.inf, -math.inf]))
+    subject = at_current(law)["checks"]["C"]["subjects"][TRUE]
+    assert (subject["values"], subject["margin"]) == (["inf", "-inf"], "-inf")
 
 
 def test_a_grid_that_cannot_be_judged_is_refused() -> None:
@@ -481,11 +500,16 @@ def test_the_command_writes_one_row_per_point(tmp_path: Path, toy_command: list)
     result = json.loads(first)
     assert result["law"] == MATCHING
     assert [p["point"]["factor"] for p in result["points"]] == [1, 1, -1, -1, 0, 0]
-    assert result["summary"]["law"]["points"] == 6
+    assert result["summary"]["law"]["points"] == 3
     assert result["axes"]["factor"] == {"values": [1, -1, 0], "current": 1}
     assert result["checks"]["C"]["controls"] == [CONTROL]
     multiverse.main(["--law", "matching", "--out", str(out)])
     assert out.read_text(encoding="utf-8") == first
+
+
+def test_code_that_changes_while_a_law_runs_is_an_error(toy_command: list) -> None:
+    with pytest.raises(RuntimeError, match="changed"):
+        multiverse.compute("matching", None, "code of another version")
 
 
 def test_the_command_continues_from_the_run_file(tmp_path: Path, toy_command: list) -> None:

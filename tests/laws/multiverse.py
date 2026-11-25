@@ -1,5 +1,6 @@
 """Judge a law at every point of a grid of analysis choices.
 
+``multiverse_table.py`` runs every law and writes the tables of the README.
 Run from the package root with the test environment, one law at a time::
 
     .venv/bin/python tests/laws/multiverse.py --law matching --out matching.json
@@ -52,7 +53,10 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import multiverse_aversive_control  # noqa: E402
+import multiverse_fi_scallop  # noqa: E402
 import multiverse_matching  # noqa: E402
+import multiverse_ratio_vs_interval  # noqa: E402
 import test_matching  # noqa: E402
 from multiverse_grid import Law, RunStore, Source, evaluate, summarize  # noqa: E402
 
@@ -70,16 +74,37 @@ RUN_PACKAGES = (
 
 @dataclass(frozen=True)
 class Entry:
-    """A law's grid, where its runs come from, and the suite files that define a run."""
+    """A law's grid, where its runs come from, and what defines a run.
+
+    A run is defined by the suite ``files`` and by ``stamp``: the source of
+    functions outside those files, and versions of other packages.
+    """
 
     law: Law
     source: Source
     encode: Callable[[Any], Any]
     decode: Callable[[Any], Any]
     files: tuple[str, ...]
+    stamp: tuple[str, ...] = ()
 
 
 LAWS = {
+    "fi-scallop": Entry(
+        multiverse_fi_scallop.LAW,
+        multiverse_fi_scallop.run,
+        multiverse_fi_scallop.encode,
+        multiverse_fi_scallop.decode,
+        ("conftest.py", "test_fi_scallop.py"),
+        (inspect.getsource(multiverse_fi_scallop.run),),
+    ),
+    "ratio-vs-interval": Entry(
+        multiverse_ratio_vs_interval.LAW,
+        multiverse_ratio_vs_interval.run,
+        multiverse_ratio_vs_interval.encode,
+        multiverse_ratio_vs_interval.decode,
+        ("conftest.py", "test_ratio_vs_interval.py"),
+        (inspect.getsource(multiverse_ratio_vs_interval.run),),
+    ),
     "matching": Entry(
         multiverse_matching.LAW,
         # Not the cached wrapper: the run store already keeps every run.
@@ -87,6 +112,18 @@ LAWS = {
         multiverse_matching.encode,
         multiverse_matching.decode,
         ("conftest.py", "test_matching.py"),
+    ),
+    "aversive-control": Entry(
+        multiverse_aversive_control.LAW,
+        multiverse_aversive_control.run,
+        multiverse_aversive_control.encode,
+        multiverse_aversive_control.decode,
+        ("conftest.py", "test_aversive_control.py"),
+        (
+            inspect.getsource(multiverse_aversive_control.run),
+            repr(multiverse_aversive_control.EVAL_OFFSETS),
+            f"gymnasium {version('gymnasium')}",
+        ),
     ),
 }
 
@@ -105,6 +142,8 @@ def code_fingerprint(entry: Entry) -> str:
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     for function in (entry.encode, entry.decode):
         digest.update(inspect.getsource(function).encode())
+    for text in entry.stamp:
+        digest.update(text.encode())
     return digest.hexdigest()
 
 
@@ -128,6 +167,26 @@ def result(law: Law, code: str, rows: list[dict]) -> dict:
     }
 
 
+def compute(name: str, runs: Path | None, code: str) -> dict:
+    """Judge one law at every point of its grid; ``runs`` keeps the runs (``RunStore``).
+
+    ``code`` is the ``code_fingerprint`` at the start of the process, when the
+    code was loaded; an edit made since then is an error.
+    """
+    entry = LAWS[name]
+    store = RunStore(runs, entry.law.name, code, entry.source, entry.encode, entry.decode)
+    points = entry.law.points()
+    rows = evaluate(
+        entry.law,
+        points,
+        store,
+        lambda n: print(f"{name} {n}/{len(points)}", file=sys.stderr, flush=True),
+    )
+    if code_fingerprint(entry) != code:
+        raise RuntimeError(f"{name}: the code of the runs changed while they were made; run again")
+    return result(entry.law, code, rows)
+
+
 def render(data: dict) -> str:
     """JSON with one line per point."""
     head = json.dumps({**data, "points": []}, indent=1, ensure_ascii=False)
@@ -148,15 +207,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if path is not None and (path.is_dir() or not path.parent.is_dir()):
             parser.error(f"not a file in an existing directory: {path}")
 
-    entry = LAWS[args.law]
-    code = code_fingerprint(entry)
-    store = RunStore(args.runs, entry.law.name, code, entry.source, entry.encode, entry.decode)
-    points = entry.law.points()
-    rows = []
-    for n, point in enumerate(points, 1):
-        rows += evaluate(entry.law, [point], store)
-        print(f"{args.law} {n}/{len(points)}", file=sys.stderr, flush=True)
-    data = result(entry.law, code, rows)
+    data = compute(args.law, args.runs, code_fingerprint(LAWS[args.law]))
     args.out.write_text(render(data), encoding="utf-8")
     print(json.dumps(data["summary"], indent=1))
 

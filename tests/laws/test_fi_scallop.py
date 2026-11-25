@@ -62,7 +62,7 @@ Schneider, B. A. (1969). A two-state analysis of fixed-interval responding
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from statistics import median
@@ -70,6 +70,8 @@ from statistics import median
 import pytest
 from conftest import (
     SEEDS,
+    Record,
+    TwoState,
     increase_fraction,
     fifth_to_first_ratio,
     index_of_curvature,
@@ -97,6 +99,7 @@ INCREASE_FRACTION = 0.74  # Dews (1978), 310 / 419
 FIFTH_TO_FIRST = 2.0  # half of Dews's (1978) 4.5
 CURVATURE = 0.56  # Fry et al. (1960), lowest scalloped example, n = 4
 CURVATURE_MIN_RESPONSES = 8
+GRID = 200  # steps of the breakpoint search in one interval
 FLAT_CURVATURE = 0.1  # around Fry et al.'s flattened −.054 / +.010
 LATE_PEAK_SEGMENTS = 3  # peak at >= 0.8 of the interval, Lowe & Harzem (1977)
 LATE_PEAK_INTERVALS = 24  # of 30, this suite's margin
@@ -117,13 +120,38 @@ class FiMeasures:
     quarter_life: float
 
 
-def measure(subject: object) -> FiMeasures:
-    record = run_session(
+Interval = tuple[float, float, Sequence[float]]
+
+
+def fi_record(subject: object) -> Record:
+    return run_session(
         DSL, subject, reinforcers=REINFORCERS, reinforcer_duration_s=REINFORCER_DURATION_S
     )
+
+
+def two_state_fits(ivs: Sequence[Interval], grid: int = GRID) -> list[TwoState]:
+    return [f for f in (two_state_fit(*iv, grid=grid) for iv in ivs) if f is not None]
+
+
+def curvatures(
+    ivs: Sequence[Interval], min_responses: int = CURVATURE_MIN_RESPONSES
+) -> list[float]:
+    return [index_of_curvature(*iv) for iv in ivs if len(iv[2]) >= min_responses]
+
+
+def segments_of(ivs: Sequence[Interval]) -> list[list[int]]:
+    return [segment_counts(onset, end, rs, 10) for onset, end, rs in ivs]
+
+
+def late_peaks(segments: Sequence[Sequence[int]]) -> int:
+    return sum(1 for c in segments if c.index(max(c)) >= 10 - LATE_PEAK_SEGMENTS)
+
+
+def measure(subject: object) -> FiMeasures:
+    record = fi_record(subject)
     ivs = intervals(record)
-    fits = [f for f in (two_state_fit(*iv) for iv in ivs) if f is not None]
-    segments = [segment_counts(onset, end, rs, 10) for onset, end, rs in ivs]
+    fits = two_state_fits(ivs)
+    segments = segments_of(ivs)
     starts = record.reinforcer_starts
     return FiMeasures(
         reinforcers=len(starts),
@@ -132,10 +160,8 @@ def measure(subject: object) -> FiMeasures:
         low_to_high=median(f.low_rate / f.high_rate for f in fits if f.high_rate > 0),
         increase_fraction=increase_fraction(segments),
         fifth_to_first=fifth_to_first_ratio(segments),
-        curvature=median(
-            index_of_curvature(*iv) for iv in ivs if len(iv[2]) >= CURVATURE_MIN_RESPONSES
-        ),
-        late_peaks=sum(1 for c in segments if c.index(max(c)) >= 10 - LATE_PEAK_SEGMENTS),
+        curvature=median(curvatures(ivs)),
+        late_peaks=late_peaks(segments),
         quarter_life=median(compute_quarter_life([0.0, *starts], record.responses)),
     )
 
@@ -168,20 +194,31 @@ def values(rows: list[FiMeasures], name: str) -> list[float]:
     return [getattr(r, name) for r in rows]
 
 
-def _check(name: str, ok: Callable[[float], bool]) -> Callable[[str], tuple[bool, str]]:
-    def judge(subject: str) -> tuple[bool, str]:
-        v = values(rows(subject), name)
-        return all(ok(x) for x in v), spread(v)
+def is_late_peak_count(x: float, n_intervals: int = REINFORCERS) -> bool:
+    """F4: at least ``LATE_PEAK_INTERVALS`` of 30, or the same share of ``n_intervals``."""
+    return x * REINFORCERS >= LATE_PEAK_INTERVALS * n_intervals
 
-    return judge
+
+# Per check: the measure of one seed and its criterion, which must hold for every seed.
+CRITERIA: dict[str, tuple[str, Callable[[float], bool]]] = {
+    "F1": ("breakpoint", lambda x: abs(x - BREAKPOINT) <= BREAKPOINT_MARGIN),
+    "F2": ("increase_fraction", lambda x: x >= INCREASE_FRACTION),
+    "F2aux": ("fifth_to_first", lambda x: x >= FIFTH_TO_FIRST),
+    "F3": ("curvature", lambda x: x >= CURVATURE),
+    "F4": ("late_peaks", is_late_peak_count),
+}
+
+
+def judge(v: Sequence[float], ok: Callable[[float], bool]) -> tuple[bool, str]:
+    return all(ok(x) for x in v), spread(v)
+
+
+def _check(name: str, ok: Callable[[float], bool]) -> Callable[[str], tuple[bool, str]]:
+    return lambda subject: judge(values(rows(subject), name), ok)
 
 
 CHECKS: dict[str, Callable[[str], tuple[bool, str]]] = {
-    "F1": _check("breakpoint", lambda x: abs(x - BREAKPOINT) <= BREAKPOINT_MARGIN),
-    "F2": _check("increase_fraction", lambda x: x >= INCREASE_FRACTION),
-    "F2aux": _check("fifth_to_first", lambda x: x >= FIFTH_TO_FIRST),
-    "F3": _check("curvature", lambda x: x >= CURVATURE),
-    "F4": _check("late_peaks", lambda x: x >= LATE_PEAK_INTERVALS),
+    check: _check(name, ok) for check, (name, ok) in CRITERIA.items()
 }
 CHECK_LABELS = {
     "F1": "breakpoint 0.67 ± 0.15 (Schneider, 1969)",

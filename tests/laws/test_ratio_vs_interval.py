@@ -65,7 +65,7 @@ Tanno, T., & Silberberg, A. (2012). The copyist model of response emission.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from statistics import median
@@ -84,7 +84,6 @@ from conftest import (
 from expectations import RATIO_VS_INTERVAL, law_cases
 from experiment_io.hw.backends.virtual import IrtCopyistSubject, MprSubject, VirtualSubject
 
-VR_DSL = f'@algorithm("fleshler-hoffman", n=12, seed={FH_SEED})\nVR 25'
 YOKED_DSL = "yoked VI"
 RATIO = 25
 REINFORCERS = 90
@@ -103,6 +102,10 @@ EQUALIZED = (0.9, 1.1)  # Baum (1993), "equalized"
 CONTROL_RATIO = (0.9, 1.1)
 
 
+def vr_dsl(ratio: int, fh_seed: int = FH_SEED) -> str:
+    return f'@algorithm("fleshler-hoffman", n=12, seed={fh_seed})\nVR {ratio}'
+
+
 @dataclass(frozen=True)
 class Pair:
     vr: Record
@@ -114,7 +117,7 @@ class Pair:
 
     @property
     def vi_reinforcers_per_hour(self) -> float:
-        return 3600.0 * REINFORCERS / _session_time(self.vi)
+        return 3600.0 * len(self.vi.reinforcer_starts) / _session_time(self.vi)
 
     @property
     def reinforcement_rate_ratio(self) -> float:
@@ -123,7 +126,9 @@ class Pair:
 
     @property
     def vr_responses_per_reinforcer(self) -> float:
-        return sum(len(r) for _, _, r in intervals(self.vr)) / REINFORCERS
+        return sum(len(r) for _, _, r in intervals(self.vr)) / len(
+            self.vr.reinforcer_starts
+        )
 
 
 def _session_time(record: Record) -> float:
@@ -137,28 +142,34 @@ def yoked_intervals(master: Record) -> list[float]:
     return [iris[0], *(iri + REINFORCER_DURATION_S for iri in iris[1:])]
 
 
-def run_pair(make_subject: Callable[[bool], object], vr_dsl: str = VR_DSL) -> Pair:
+def run_pair(
+    make_subject: Callable[[bool], object],
+    master_dsl: str = vr_dsl(RATIO),
+    reinforcers: int = REINFORCERS,
+) -> Pair:
     """Run the VR master, then the yoked VI on its inter-reinforcement times."""
     vr = run_session(
-        vr_dsl,
+        master_dsl,
         make_subject(False),
-        reinforcers=REINFORCERS,
+        reinforcers=reinforcers,
         reinforcer_duration_s=REINFORCER_DURATION_S,
     )
     vi = run_session(
         YOKED_DSL,
         make_subject(True),
-        reinforcers=REINFORCERS,
+        reinforcers=reinforcers,
         reinforcer_duration_s=REINFORCER_DURATION_S,
         schedule=YokedVI(yoked_intervals(vr)),
     )
     return Pair(vr, vi)
 
 
-PairMaker = Callable[[int, int], Callable[[bool], object]]
+PairMaker = Callable[..., Callable[[bool], object]]  # (seed, ratio, yoked_seed_offset)
 
 
-def copyist(seed: int, ratio: int = RATIO) -> Callable[[bool], object]:
+def copyist(
+    seed: int, ratio: int = RATIO, offset: int = YOKED_SEED_OFFSET
+) -> Callable[[bool], object]:
     pool = IrtCopyistSubject(pool_size=POOL_SIZE, cv=CV, seed=seed).pool
 
     def make(yoked: bool) -> IrtCopyistSubject:
@@ -166,26 +177,28 @@ def copyist(seed: int, ratio: int = RATIO) -> Callable[[bool], object]:
             pool_size=POOL_SIZE,
             cv=CV,
             initial_irts=pool,
-            seed=seed + YOKED_SEED_OFFSET if yoked else seed,
+            seed=seed + offset if yoked else seed,
         )
 
     return make
 
 
-def poisson(seed: int, ratio: int = RATIO) -> Callable[[bool], object]:
+def poisson(
+    seed: int, ratio: int = RATIO, offset: int = YOKED_SEED_OFFSET
+) -> Callable[[bool], object]:
     def make(yoked: bool) -> VirtualSubject:
-        return VirtualSubject(
-            rate_hz=POISSON_RATE_HZ, seed=seed + YOKED_SEED_OFFSET if yoked else seed
-        )
+        return VirtualSubject(rate_hz=POISSON_RATE_HZ, seed=seed + offset if yoked else seed)
 
     return make
 
 
-def mpr(seed: int, ratio: int = RATIO) -> Callable[[bool], object]:
+def mpr(
+    seed: int, ratio: int = RATIO, offset: int = YOKED_SEED_OFFSET
+) -> Callable[[bool], object]:
     def make(yoked: bool) -> MprSubject:
         if yoked:
             return MprSubject(
-                coupling="interval", initial_r=MPR_INITIAL_R, seed=seed + YOKED_SEED_OFFSET
+                coupling="interval", initial_r=MPR_INITIAL_R, seed=seed + offset
             )
         return MprSubject(coupling=("VR", ratio), initial_r=MPR_INITIAL_R, seed=seed)
 
@@ -210,17 +223,23 @@ def poisson_pairs() -> list[Pair]:
     return pairs("VirtualSubject")
 
 
-def check_rate_ratio(subject: str) -> tuple[bool, str]:
+def judge_rate_ratio(ratios: Sequence[float]) -> tuple[bool, str]:
     """V1: VR rate over yoked VI rate."""
-    ratios = [p.rate_ratio for p in pairs(subject)]
     ok = min(ratios) > RATE_RATIO_MIN and median(ratios) >= RATE_RATIO_MEDIAN
     return ok, spread(ratios)
 
 
-def check_reinforcement_range(subject: str) -> tuple[bool, str]:
+def judge_reinforcement_range(per_hour: Sequence[float]) -> tuple[bool, str]:
     """V2: the yoked VI earns fewer than 300 reinforcers per hour."""
-    per_hour = [p.vi_reinforcers_per_hour for p in pairs(subject)]
     return max(per_hour) < MAX_REINFORCERS_PER_HOUR, spread(per_hour)
+
+
+def check_rate_ratio(subject: str) -> tuple[bool, str]:
+    return judge_rate_ratio([p.rate_ratio for p in pairs(subject)])
+
+
+def check_reinforcement_range(subject: str) -> tuple[bool, str]:
+    return judge_reinforcement_range([p.vi_reinforcers_per_hour for p in pairs(subject)])
 
 
 @pytest.mark.parametrize("subject", list(SUBJECTS))
@@ -262,26 +281,26 @@ CONVERGENCE_BAND = (300.0, 600.0)  # Baum (1993), Fig. 7, corrected for pausing
 SWEEP_RESPONSES_PER_REINFORCER_MARGIN = 0.08  # relative, v ± 8%
 
 
-def sweep_dsl(ratio: int) -> str:
-    return f'@algorithm("fleshler-hoffman", n=12, seed={FH_SEED})\nVR {ratio}'
-
-
 @cache
 def sweep(subject: str) -> dict[int, list[Pair]]:
     """The pairs of ``subject`` on VR 2 to VR 200 (computed once per process)."""
     make = SUBJECTS[subject]
-    return {v: [run_pair(make(seed, v), sweep_dsl(v)) for seed in SEEDS] for v in SWEEP_RATIOS}
+    return {v: [run_pair(make(seed, v), vr_dsl(v)) for seed in SEEDS] for v in SWEEP_RATIOS}
 
 
-def convergence_point(pairs: list[Pair]) -> float:
+def convergence_point(
+    points: Sequence[tuple[float, float]], *, log_scale: bool = True
+) -> float:
     """Yoked VI reinforcers per hour at which the rate ratio falls to 1.1 and stays there.
 
-    Conditions are ordered by the yoked VI's obtained reinforcement rate; the
+    ``points`` are (yoked VI reinforcers per hour, rate ratio), one per
+    condition. Conditions are ordered by the yoked VI's obtained reinforcement rate; the
     crossing between the last condition above 1.1 and the next is
-    interpolated on the log of that rate. ``inf`` if the ratio never stays at
+    interpolated on the log of that rate (on the rate itself without
+    ``log_scale``). ``inf`` if the ratio never stays at
     or below 1.1; the lowest rate if it is there from the start.
     """
-    points = sorted((p.vi_reinforcers_per_hour, p.rate_ratio) for p in pairs)
+    points = sorted(points)
     k = len(points)
     while k > 0 and points[k - 1][1] <= CONVERGED_RATIO:
         k -= 1
@@ -291,12 +310,24 @@ def convergence_point(pairs: list[Pair]) -> float:
         return points[0][0]
     (r0, q0), (r1, q1) = points[k - 1], points[k]
     fraction = (q0 - CONVERGED_RATIO) / (q0 - q1)
+    if not log_scale:
+        return r0 + fraction * (r1 - r0)
     return math.exp(math.log(r0) + fraction * (math.log(r1) - math.log(r0)))
 
 
 def convergence_points(sweep: dict[int, list[Pair]]) -> list[float]:
     """One convergence point per seed, across the swept conditions."""
-    return [convergence_point([sweep[v][i] for v in SWEEP_RATIOS]) for i in range(len(SEEDS))]
+    per_seed = [[sweep[v][i] for v in SWEEP_RATIOS] for i in range(len(SEEDS))]
+    return [
+        convergence_point([(p.vi_reinforcers_per_hour, p.rate_ratio) for p in row])
+        for row in per_seed
+    ]
+
+
+def judge_convergence(points: Sequence[float]) -> tuple[bool, str]:
+    """V3: the median convergence point lies at 300 to 600 reinforcers per hour."""
+    low, high = CONVERGENCE_BAND
+    return low <= median(points) <= high, spread(points)
 
 
 def corrected_rate(record: Record) -> float:
@@ -338,9 +369,7 @@ def check_convergence(subject: str) -> tuple[bool, str]:
     over uncorrected rate stays near 1, so the subject has no pausing to
     correct for and the corrected range (Fig. 7) is the one to compare.
     """
-    points = convergence_points(sweep(subject))
-    low, high = CONVERGENCE_BAND
-    return low <= median(points) <= high, spread(points)
+    return judge_convergence(convergence_points(sweep(subject)))
 
 
 CHECKS = {
