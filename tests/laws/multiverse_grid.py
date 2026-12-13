@@ -286,10 +286,18 @@ class RunStore:
         with self._path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
 
-    def __call__(self, *key: Any) -> Any:
+    def __contains__(self, key: RunKey) -> bool:
+        return tuple(key) in self._runs
+
+    def put(self, key: RunKey, run: Any) -> None:
+        """Keep a run made elsewhere (for example in another process)."""
+        key = tuple(key)
         if key not in self._runs:
-            run = self._source(*key)
             if self._path is not None:
                 self._append(key, run)
             self._runs[key] = run
+
+    def __call__(self, *key: Any) -> Any:
+        if key not in self._runs:
+            self.put(key, self._source(*key))
         return self._runs[key]
