@@ -86,7 +86,7 @@ To go further:
 
 The subject of each example was written to show the pattern of its experiment. The example shows that the schedule was delivered as written. It does not predict what your animals will do.
 
-Which simulated subject follows which law has been examined law by law. [Law suite →](docs/en/law-suite.md) [Does a judgement depend on the analysis? →](docs/en/law-grid.md)
+Which simulated subject follows which law has been examined law by law. [Law suite →](docs/en/law-suite.md) [Does a judgement depend on the analysis? →](docs/en/law-grid.md) [On the subject? →](docs/en/law-sensitivity.md)
 
 ## When the command fails
 

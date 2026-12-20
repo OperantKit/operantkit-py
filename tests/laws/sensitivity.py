@@ -179,9 +179,17 @@ def screen(
 
 
 def _laws() -> dict[str, Any]:
+    import sensitivity_fi_scallop
     import sensitivity_matching
+    import sensitivity_punishment
+    import sensitivity_ratio_vs_interval
 
-    return {"matching": sensitivity_matching}
+    return {
+        "matching": sensitivity_matching,
+        "fi-scallop": sensitivity_fi_scallop,
+        "ratio-vs-interval": sensitivity_ratio_vs_interval,
+        "punishment": sensitivity_punishment,
+    }
 
 
 def _run(law: str, key: tuple[Any, ...]) -> Any:
@@ -290,17 +298,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--law", required=True, choices=list(_laws()))
     parser.add_argument("--out", required=True, type=Path, help="result file (JSON)")
     parser.add_argument("--runs", type=Path, help="keep and reuse runs in this file (JSON Lines)")
-    parser.add_argument("--trajectories", type=int, default=10, help="r (default 10)")
+    parser.add_argument(
+        "--trajectories", type=int, help="r (default: the law's TRAJECTORIES, else 10)"
+    )
     parser.add_argument("--seed", type=int, default=0, help="seed of the trajectories")
     parser.add_argument("--jobs", type=int, default=1, help="model runs at a time")
     args = parser.parse_args(argv)
     for path in (args.out, args.runs):
         if path is not None and (path.is_dir() or not path.parent.is_dir()):
             parser.error(f"not a file in an existing directory: {path}")
-    if args.trajectories < 1 or args.jobs < 1:
+    r = args.trajectories or getattr(_laws()[args.law], "TRAJECTORIES", 10)
+    if r < 1 or args.jobs < 1:
         parser.error("--trajectories and --jobs must be >= 1")
 
-    data = compute(args.law, args.trajectories, args.seed, args.runs, args.jobs)
+    data = compute(args.law, r, args.seed, args.runs, args.jobs)
     args.out.write_text(render(data), encoding="utf-8")
     table = {
         out: {f: (s["mu_star"], s["sigma"]) for f, s in per.items()}
