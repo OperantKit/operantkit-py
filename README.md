@@ -11,22 +11,13 @@
 ## Installation
 
 
-Python 3.11 or newer. The OperantKit packages are not on PyPI yet, so installing `operantkit` by name, or this repository alone from GitHub, cannot find its dependencies. Install the meta-package from GitHub together with the libraries it depends on; the three third-party libraries they need (NumPy, SciPy, Matplotlib) come from PyPI:
+Python 3.11 or newer. Install the meta-package from PyPI. It has no module of its own; it installs the OperantKit libraries listed under [What gets installed](#what-gets-installed) and the three third-party libraries they need (NumPy, SciPy, Matplotlib):
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/experiment-io \
-            git+https://github.com/OperantKit/operantkit-cli \
-            git+https://github.com/OperantKit/operantkit-py
+pip install operantkit
 ```
 
-This is exactly the set the meta-package depends on, plus the meta-package itself. pip resolves the dependencies between them, and `pip check` reports nothing. For a serial-port device, also `pip install pyserial`.
+For a serial-port device, install `'operantkit[hw-serial]'` instead, which adds pyserial.
 
 ## Example
 
@@ -231,7 +222,6 @@ Not included: the Method-section tools ([contingency-dsl2procedure](https://gith
 
 ## Limitations
 
-- **Not on PyPI yet.** Until the release, use the `--no-deps` installation above.
 - **The subjects are models.** Each example's subject was written to produce the pattern of its experiment. The examples show that OperantKit delivers the contingency as written; they do not predict what your animals will do.
 
 ## References

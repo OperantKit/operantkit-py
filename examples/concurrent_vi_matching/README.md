@@ -7,16 +7,7 @@ Reproduces the matching relation reported by Herrnstein (1961): on two concurren
 ## Run
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/experiment-io \
-            git+https://github.com/OperantKit/operantkit-cli \
-            git+https://github.com/OperantKit/operantkit-py
+pip install operantkit
 python examples/concurrent_vi_matching/run.py
 ```
 
@@ -26,11 +17,6 @@ The script runs Herrnstein's four pairs of schedules, each with a 1.5-s COD, and
 - `concurrent_vi_matching.png` — relative responses on key A against relative reinforcement on key A, with the diagonal (perfect matching)
 
 and prints the per-condition counts, the proportions, and the generalized matching law fit. `python examples/concurrent_vi_matching/run.py --no-cod` runs the same conditions without the COD and writes into `no_cod/`.
-
-The example needs two pieces that are newer than the first PyPI releases:
-
-- contingency-py with the reinforcer-holding COD (a reinforcer set up during the COD is kept for its key and delivered by the first response after the COD). With a contingency-py whose COD discards that reinforcer, the subject falls into exclusive preference and the fit fails. Install contingency-py from <https://github.com/OperantKit/contingency-py> if the installed version discards it.
-- `MatchingSubject` from experiment-io. Install experiment-io from <https://github.com/OperantKit/experiment-io> if the installed version does not provide it.
 
 ## What runs
 

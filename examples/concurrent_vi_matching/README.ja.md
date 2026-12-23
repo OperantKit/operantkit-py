@@ -7,16 +7,7 @@ Herrnstein（1961）が報告したマッチングの関係を再現する。切
 ## 実行
 
 ```bash
-# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/experiment-io \
-            git+https://github.com/OperantKit/operantkit-cli \
-            git+https://github.com/OperantKit/operantkit-py
+pip install operantkit
 python examples/concurrent_vi_matching/run.py
 ```
 
@@ -26,11 +17,6 @@ python examples/concurrent_vi_matching/run.py
 - `concurrent_vi_matching.png` — キー A の相対強化に対するキー A の相対反応（対角線 = 完全なマッチング付き）
 
 あわせて、条件ごとの度数・割合と、一般化マッチング法則の当てはめを表示する。`python examples/concurrent_vi_matching/run.py --no-cod` は同じ条件を COD 無しで走らせ、`no_cod/` に書く。
-
-この例には、PyPI の最初の公開版より新しい 2 つが要る。
-
-- 強化子を保持する COD を持つ contingency-py（COD 中に設定された強化子をそのキーに残し、COD 明けの最初の反応で提示する）。COD 中の強化子を捨てる contingency-py では、被験体が一方のキーだけを選ぶ状態に崩れ、当てはめが失敗する。インストール済みの版が捨てる場合は <https://github.com/OperantKit/contingency-py> から contingency-py を入れる。
-- experiment-io の `MatchingSubject`。インストール済みの experiment-io にこれが無い場合は <https://github.com/OperantKit/experiment-io> から experiment-io を入れる。
 
 ## 何が動いているか
 

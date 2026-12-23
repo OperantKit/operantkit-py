@@ -11,22 +11,13 @@
 ## インストール
 
 
-Python 3.11 以上が必要です。OperantKit の各パッケージはまだ PyPI に登録されていないので、名前で `operantkit` を入れても、この repo だけを GitHub から入れても、依存が見つからずに失敗します。メタパッケージを、それが依存するライブラリと一緒に GitHub から入れます。必要な外部ライブラリ 3 つ (NumPy・SciPy・Matplotlib) は PyPI から入ります:
+Python 3.11 以上が必要です。メタパッケージを PyPI から入れます。それ自身のモジュールは無く、[入るもの](#入るもの) に挙げた OperantKit のライブラリと、それらに必要な外部ライブラリ 3 つ (NumPy・SciPy・Matplotlib) が入ります:
 
 ```bash
-# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/experiment-io \
-            git+https://github.com/OperantKit/operantkit-cli \
-            git+https://github.com/OperantKit/operantkit-py
+pip install operantkit
 ```
 
-これはメタパッケージが依存する組に、メタパッケージ自身を足したものです。依存は pip が解決するので、`pip check` は何も報告しません。シリアルポートの機器を使う場合は `pip install pyserial` も入れます。
+シリアルポートの機器を使う場合は、代わりに `'operantkit[hw-serial]'` を入れます (pyserial も入ります)。
 
 ## 例
 
@@ -231,7 +222,6 @@ python tests/laws/multiverse_table.py --runs /tmp/law-grid
 
 ## 制限
 
-- **まだ PyPI にありません。** 公開までは、上の `--no-deps` のインストールを使ってください。
 - **被験体はモデルです。** 各例の被験体は、その実験のパターンを出すように書かれています。例が示すのは、OperantKit が書いたとおりに随伴性を提示することであり、あなたの動物がどう振る舞うかの予測ではありません。
 
 ## 参考文献
