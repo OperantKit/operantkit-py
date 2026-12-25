@@ -220,6 +220,17 @@ Points where a recorded check passed (it does not pass at the others):
 
 Not included: the Method-section tools ([contingency-dsl2procedure](https://github.com/OperantKit/contingency-dsl2procedure), [contingency-procedure2dsl](https://github.com/OperantKit/contingency-procedure2dsl)), the assistant integration ([operantkit-mcp](https://github.com/OperantKit/operantkit-mcp)), and the authoring and display tools such as [schedule-writer](https://github.com/OperantKit/schedule-writer) and [session-visualizer](https://github.com/OperantKit/session-visualizer). Install those separately.
 
+## When the command fails
+
+When `operant` ends with an error it does not handle, it writes one JSON file, the diagnostic bundle, and prints its path on stderr.
+
+- **Where:** `~/.operantkit/crash/`, or the directory in the environment variable `OPERANTKIT_CRASH_DIR`.
+- **Contents:** the exception and its traceback, the Python and package versions, the platform, the command as given, and the directory it ran in. Session logs are not included.
+- **Personal information:** the home directory is written as `~`; everything else, such as a session name, the schedule, or a path outside the home directory, is kept. Read the file and replace what should not be public before you share it.
+- **Reporting:** open a [new issue](https://github.com/OperantKit/operantkit-cli/issues/new) in operantkit-cli, write what you ran and what you expected, and paste the file into a code block. Issues are public.
+
+The [operantkit-cli README](https://github.com/OperantKit/operantkit-cli#when-the-command-fails) lists every key and the cases in which no bundle is written. Importing the libraries from your own program writes no bundle.
+
 ## Limitations
 
 - **The subjects are models.** Each example's subject was written to produce the pattern of its experiment. The examples show that OperantKit delivers the contingency as written; they do not predict what your animals will do.

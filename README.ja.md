@@ -220,6 +220,17 @@ python tests/laws/multiverse_table.py --runs /tmp/law-grid
 
 含まれないもの: 方法セクションの道具 ([contingency-dsl2procedure](https://github.com/OperantKit/contingency-dsl2procedure)、[contingency-procedure2dsl](https://github.com/OperantKit/contingency-procedure2dsl))、アシスタントとの連携 ([operantkit-mcp](https://github.com/OperantKit/operantkit-mcp))、[schedule-writer](https://github.com/OperantKit/schedule-writer) や [session-visualizer](https://github.com/OperantKit/session-visualizer) などの作成・表示の道具。これらは別に入れてください。
 
+## 落ちたとき
+
+`operant` は、処理しないエラーで終わるときに JSON ファイル 1 つ (診断バンドル) を書き、そのパスを stderr に出します。
+
+- **置き場:** `~/.operantkit/crash/`。環境変数 `OPERANTKIT_CRASH_DIR` があれば、そのディレクトリです。
+- **中身:** 例外とその traceback、Python と各パッケージの版、OS と機種、実行したコマンド、実行したディレクトリです。セッションのログは入りません。
+- **個人情報:** ホームディレクトリは `~` と書きます。セッション名、スケジュール、ホームの外のパスなど、ほかはそのまま残ります。共有する前にファイルを読み、公開すべきでない部分を置き換えてください。
+- **報告:** operantkit-cli に[新しい issue](https://github.com/OperantKit/operantkit-cli/issues/new) を開き、実行したことと期待した結果を書き、ファイルの中身をコードブロックに貼ります。issue は公開されます。
+
+すべてのキーと、バンドルを書かない場合は [operantkit-cli の README](https://github.com/OperantKit/operantkit-cli/blob/main/README.ja.md#落ちたとき) にあります。自分のプログラムからライブラリを import して使うときは、バンドルは書かれません。
+
 ## 制限
 
 - **被験体はモデルです。** 各例の被験体は、その実験のパターンを出すように書かれています。例が示すのは、OperantKit が書いたとおりに随伴性を提示することであり、あなたの動物がどう振る舞うかの予測ではありません。
