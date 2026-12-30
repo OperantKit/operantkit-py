@@ -1,6 +1,6 @@
 """Judge a law at every point of a grid of analysis choices.
 
-``multiverse_table.py`` runs every law and writes the tables of the README.
+``multiverse_table.py`` runs every law and writes the tables of docs/*/law-grid.md.
 Run from the package root with the test environment, one law at a time::
 
     .venv/bin/python tests/laws/multiverse.py --law matching --out matching.json

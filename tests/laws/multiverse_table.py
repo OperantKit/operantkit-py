@@ -1,4 +1,4 @@
-"""Run every grid of ``multiverse.py`` and write its tables into ``README{,.ja}.md``.
+"""Run every grid of ``multiverse.py`` and write its tables into ``docs/*/law-grid.md``.
 
 Run from the package root with the test environment::
 
@@ -6,7 +6,7 @@ Run from the package root with the test environment::
 
 ``DIR`` keeps the runs and the result file of each law; a later call with
 the same directory continues from there. The tables replace the text between
-``BEGIN`` and ``END`` in both READMEs. Subjects and schedules are seeded, so
+``BEGIN`` and ``END`` in both pages. Subjects and schedules are seeded, so
 the command writes the same tables again.
 
 The tables count points and list those where the judgement breaks. The
@@ -33,7 +33,7 @@ from multiverse_grid import Point  # noqa: E402
 ROOT = HERE.parents[1]
 BEGIN = "<!-- law-grid:begin (written by tests/laws/multiverse_table.py) -->"
 END = "<!-- law-grid:end -->"
-READMES = {"en": "README.md", "ja": "README.ja.md"}
+PAGES = {"en": "docs/en/law-grid.md", "ja": "docs/ja/law-grid.md"}
 
 TEXT: dict[str, dict[str, Any]] = {
     "en": {
@@ -252,7 +252,7 @@ TABLES: tuple[Callable[[Results, dict], list[str]], ...] = (
 
 
 def block(results: Results, lang: str) -> str:
-    """The generated part of a README, without the markers."""
+    """The generated part of a page, without the markers."""
     return "\n\n".join("\n".join(table(results, TEXT[lang])) for table in TABLES)
 
 
@@ -266,12 +266,12 @@ def replace_block(text: str, new: str) -> str:
 
 def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> None:
     parser = argparse.ArgumentParser(
-        description="Run every grid of analysis choices and write the tables of the READMEs."
+        description="Run every grid of analysis choices and write the tables of the law-grid pages."
     )
     parser.add_argument("--runs", required=True, type=Path, help="directory for runs and results")
     args = parser.parse_args(argv)
-    paths = {lang: root / name for lang, name in READMES.items()}
-    for path in paths.values():  # both READMEs can take a table before any law runs
+    paths = {lang: root / name for lang, name in PAGES.items()}
+    for path in paths.values():  # both pages can take a table before any law runs
         replace_block(path.read_text(encoding="utf-8"), "")
     args.runs.mkdir(parents=True, exist_ok=True)
     codes = {name: code_fingerprint(entry) for name, entry in LAWS.items()}

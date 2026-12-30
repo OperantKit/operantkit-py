@@ -1,4 +1,4 @@
-"""The README tables count the points of the result files, and both READMEs agree."""
+"""The law-grid tables count the points of the result files, and both pages agree."""
 
 from __future__ import annotations
 
@@ -143,17 +143,17 @@ def test_every_law_has_a_name_in_both_languages() -> None:
         assert list(text["laws"]) == list(multiverse.LAWS)
 
 
-# --- the READMEs of this package ---
+# --- the pages of this package ---
 
 
-def readme_block(lang: str) -> str:
-    text = (mt.ROOT / mt.READMES[lang]).read_text(encoding="utf-8")
+def page_block(lang: str) -> str:
+    text = (mt.ROOT / mt.PAGES[lang]).read_text(encoding="utf-8")
     return text.split(mt.BEGIN)[1].split(mt.END)[0]
 
 
-def test_the_readmes_hold_the_same_tables() -> None:
+def test_the_pages_hold_the_same_tables() -> None:
     tables = [
-        [numbers("|".join(r)) for r in cells(readme_block(lang).split("\n"))]
+        [numbers("|".join(r)) for r in cells(page_block(lang).split("\n"))]
         for lang in ("en", "ja")
     ]
     assert tables[0] == tables[1]
@@ -161,9 +161,9 @@ def test_the_readmes_hold_the_same_tables() -> None:
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])
-def test_the_readme_tables_are_of_the_present_grids(lang: str) -> None:
+def test_the_page_tables_are_of_the_present_grids(lang: str) -> None:
     # The grids take too long to run here; their size and choices are compared.
-    rows = cells(readme_block(lang).split("\n"))
+    rows = cells(page_block(lang).split("\n"))
     t = mt.TEXT[lang]
     totals = {r[0]: r[2] for r in rows if r[1] == t["all"]}
     points = {
@@ -183,8 +183,8 @@ def test_the_readme_tables_are_of_the_present_grids(lang: str) -> None:
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])
-def test_the_counts_of_the_readme_add_up(lang: str) -> None:
-    rows = cells(readme_block(lang).split("\n"))
+def test_the_counts_of_the_page_add_up(lang: str) -> None:
+    rows = cells(page_block(lang).split("\n"))
     t = mt.TEXT[lang]
     held = {}
     for r in rows:
@@ -206,23 +206,24 @@ def test_the_counts_of_the_readme_add_up(lang: str) -> None:
 
 
 @pytest.fixture
-def toy_readmes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def toy_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     entry = multiverse.Entry(toy_law(), toy_source, plain, plain, ())
     monkeypatch.setattr(multiverse, "LAWS", {"matching": entry})
     monkeypatch.setattr(mt, "LAWS", {"matching": entry})
-    for name in mt.READMES.values():
+    for name in mt.PAGES.values():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(
             f"# head\n\n{mt.BEGIN}\nold\n{mt.END}\n\ntail\n", encoding="utf-8"
         )
     return tmp_path
 
 
-def test_the_command_writes_the_same_tables_again(toy_readmes: Path) -> None:
-    runs = toy_readmes / "runs" / "new"
+def test_the_command_writes_the_same_tables_again(toy_pages: Path) -> None:
+    runs = toy_pages / "runs" / "new"
     for _ in range(2):
-        mt.main(["--runs", str(runs)], root=toy_readmes)
-        texts = [(toy_readmes / n).read_text(encoding="utf-8") for n in mt.READMES.values()]
-        for text, lang in zip(texts, mt.READMES, strict=True):
+        mt.main(["--runs", str(runs)], root=toy_pages)
+        texts = [(toy_pages / n).read_text(encoding="utf-8") for n in mt.PAGES.values()]
+        for text, lang in zip(texts, mt.PAGES, strict=True):
             assert text == (
                 f"# head\n\n{mt.BEGIN}\n\n"
                 f"{mt.block({'matching': json.loads((runs / 'matching.json').read_text())}, lang)}"
@@ -230,8 +231,8 @@ def test_the_command_writes_the_same_tables_again(toy_readmes: Path) -> None:
             )
 
 
-def test_a_readme_without_markers_is_refused_before_any_run(toy_readmes: Path) -> None:
-    (toy_readmes / "README.ja.md").write_text("# no markers\n", encoding="utf-8")
+def test_a_page_without_markers_is_refused_before_any_run(toy_pages: Path) -> None:
+    (toy_pages / mt.PAGES["ja"]).write_text("# no markers\n", encoding="utf-8")
     with pytest.raises(ValueError, match="law-grid"):
-        mt.main(["--runs", str(toy_readmes / "runs")], root=toy_readmes)
-    assert not (toy_readmes / "runs").exists()
+        mt.main(["--runs", str(toy_pages / "runs")], root=toy_pages)
+    assert not (toy_pages / "runs").exists()
