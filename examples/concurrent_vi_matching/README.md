@@ -16,7 +16,7 @@ The script runs Herrnstein's four pairs of schedules, each with a 1.5-s COD, and
 - `concurrent_vi_matching_<condition>.okl` — the OKL v1 event log of the last session of each condition
 - `concurrent_vi_matching.png` — relative responses on key A against relative reinforcement on key A, with the diagonal (perfect matching)
 
-and prints the per-condition counts, the proportions, and the generalized matching law fit. `python examples/concurrent_vi_matching/run.py --no-cod` runs the same conditions without the COD and writes into `no_cod/`.
+and prints the pooled per-condition counts, the proportions, and the generalized matching law fit. `python examples/concurrent_vi_matching/run.py --no-cod` runs the same conditions without the COD and writes into `no_cod/`.
 
 ## What runs
 
@@ -36,34 +36,34 @@ parsed by contingency-dsl, turned into the contingency-py `Concurrent` schedule,
 | `vi108_vi540` | VI 108 s | VI 540 s |
 | `vi90_ext` | VI 90 s | EXT |
 
-Every pair gives 40 reinforcers per hour in total. Each condition runs five sessions with one subject (a new subject per condition); each session draws a new Fleshler-Hoffman sequence. Only the last session is analysed.
+Every pair gives 40 reinforcers per hour in total. Each condition runs five sessions with one subject (a new subject per condition); each session draws a new Fleshler-Hoffman sequence. The responses and reinforcers of the five sessions are summed, and the proportions and the fit are computed from the sums. The OKL log holds the last session only, so the values below cannot be recomputed from it.
 
 The subject is experiment-io's `MatchingSubject` (`stay=0.9`, other parameters at their defaults). It responds at 1 Hz, keeps for each key a moving average of reinforcers per response on that key, and moves its response allocation toward the key whose average is higher (melioration). Matching is not written into the subject: the allocation stops moving where reinforcers per response are equal on both keys, and whether that point is reached depends on the schedule.
 
-## Result (seed 1961)
+## Result (seed 1961, five sessions pooled)
 
 ![Relative responses against relative reinforcement on key A](concurrent_vi_matching.png)
 
 | Condition | Responses A / B | Reinforcers A / B | Relative responses on A | Relative reinforcement on A |
 |---|---|---|---|---|
-| `vi180_vi180` | 3190 / 3513 | 32 / 28 | 0.476 | 0.533 |
-| `vi135_vi270` | 4534 / 1650 | 43 / 17 | 0.733 | 0.717 |
-| `vi108_vi540` | 4871 / 873 | 53 / 7 | 0.848 | 0.883 |
-| `vi90_ext` | 5146 / 48 | 60 / 0 | 0.991 | 1.000 |
+| `vi180_vi180` | 16310 / 16719 | 149 / 151 | 0.494 | 0.497 |
+| `vi135_vi270` | 23838 / 9095 | 222 / 78 | 0.724 | 0.740 |
+| `vi108_vi540` | 25084 / 3358 | 268 / 32 | 0.882 | 0.893 |
+| `vi90_ext` | 25647 / 528 | 300 / 0 | 0.980 | 1.000 |
 
-The largest difference between relative responses and relative reinforcement is 0.057. The generalized matching law, log(B_A / B_B) = a · log(R_A / R_B) + log b, fitted over the three conditions that reinforce both keys (session-analyzer's `estimate_matching_parameters`), gives a = 0.94, log b = −0.09, R² = 0.95.
+The largest difference between relative responses and relative reinforcement is 0.020. The generalized matching law, log(B_A / B_B) = a · log(R_A / R_B) + log b, fitted over the three conditions that reinforce both keys (session-analyzer's `estimate_matching_parameters`), gives a = 0.95, log b = −0.02, R² = 1.00.
 
 `tests/test_examples.py` checks that a is between 0.8 and 1.2 and R² is above 0.9, that every condition differs by at most 0.10, and that a fixed seed reproduces the OKL logs byte for byte.
 
-With other seeds (1, 2, 3, 7, 42, 100) the largest difference stayed at or below 0.055, but a ranged from 0.68 to 1.23. The fit uses three points from one 60-reinforcer session each, so a is the least stable of these measures.
+With other seeds (1, 2, 3, 7, 42, 100) the largest difference stayed at or below 0.047, and a ranged from 0.89 to 1.02.
 
 ### Not reproduced: the effect of removing the COD
 
-Herrnstein reports that without the COD, at about 66% reinforcement on key A, two pigeons responded 50% and 56% on key A, outside the range seen with the COD. This example does not reproduce that departure. With `--no-cod` (seed 1961) the largest difference is 0.052 and a = 0.91. Herrnstein attributes the effect to switching acting as a third operant that is reinforced when the first peck after a changeover produces food; `MatchingSubject` has no switching response whose rate can change with reinforcement, so removing the COD changes little here.
+Herrnstein reports that without the COD, at about 66% reinforcement on key A, two pigeons responded 50% and 56% on key A, outside the range seen with the COD. This example does not reproduce that departure. With `--no-cod` (seed 1961) the largest difference is 0.020 and a = 0.97. Herrnstein attributes the effect to switching acting as a third operant that is reinforced when the first peck after a changeover produces food; `MatchingSubject` has no switching response whose rate can change with reinforcement, so removing the COD changes little here.
 
 ## Differences from the original procedure
 
-- Herrnstein ran 17 to 44 sessions per condition with the same pigeons throughout and pooled the last five sessions. This example runs five sessions per condition, a new subject per condition, and analyses the last session only.
+- Herrnstein ran 17 to 45 sessions per condition with the COD, with the same pigeons throughout, and pooled the last five sessions. This example runs five sessions per condition with a new subject per condition and pools all five, so the first sessions, when the subject has just met the schedule, are included.
 - The subject is a simulated responder at 1 Hz, not a pigeon; absolute response rates are not comparable.
 
 ## Source

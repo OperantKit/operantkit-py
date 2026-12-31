@@ -5,14 +5,14 @@ Runs Herrnstein's four pairs of concurrent variable-interval schedules
 through the public OperantKit pipeline (contingency-dsl → contingency-py
 schedule → session-runner → experiment-io ``drive`` → OKL v1 log). Each
 condition is run for five sessions of 60 reinforcers (4-s reinforcer) with
-a fresh subject, and only the last session is analysed (the original study
-pooled the last five of 17 to 44 sessions). It writes, next to this file:
+a fresh subject, and the five sessions are pooled (the original study
+pooled the last five of 17 to 45 sessions). It writes, next to this file:
 
 - ``concurrent_vi_matching_<condition>.okl`` — the last session of each condition
 - ``concurrent_vi_matching.png`` — relative responses on key A against
   relative reinforcement on key A, with the diagonal (perfect matching)
 
-and prints the per-condition proportions and the generalized matching
+and prints the pooled per-condition proportions and the generalized matching
 law fit (sensitivity ``a``, bias ``log b``, R²) over the three conditions
 that reinforce both keys.
 
@@ -156,14 +156,24 @@ def count_events(okl_path: Path) -> tuple[tuple[int, int], tuple[int, int]]:
 def run_condition(
     out_dir: Path, name: str, a_s: float, b_s: float | None, *, cod: bool = True, seed: int = SEED
 ) -> ConditionResult:
-    """Run ``SESSIONS`` sessions of one condition with one subject; analyse the last."""
+    """Run ``SESSIONS`` sessions of one condition with one subject and pool their counts.
+
+    The OKL log is rewritten by each session, so the file left behind is the last session.
+    """
     subject = build_subject(seed)
     okl_path = out_dir / f"concurrent_vi_matching_{name}.okl"
+    pooled_responses = [0, 0]
+    pooled_reinforcers = [0, 0]
     for session in range(SESSIONS):
         # Each session draws a fresh Fleshler-Hoffman sequence; the subject carries over.
         dsl = condition_dsl(a_s, b_s, cod=cod, seed=seed + session)
         run_session(okl_path, dsl, subject, name=f"concurrent_vi_matching_{name}")
-    responses, reinforcers = count_events(okl_path)
+        session_responses, session_reinforcers = count_events(okl_path)
+        for key in (0, 1):
+            pooled_responses[key] += session_responses[key]
+            pooled_reinforcers[key] += session_reinforcers[key]
+    responses = (pooled_responses[0], pooled_responses[1])
+    reinforcers = (pooled_reinforcers[0], pooled_reinforcers[1])
     allocation = compute_choice_allocation(responses)
     return ConditionResult(
         condition=name,

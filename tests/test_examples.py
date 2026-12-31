@@ -83,11 +83,12 @@ def test_matching_fits_the_generalized_matching_law(matching_summary: object) ->
 
 
 def test_matching_relative_responses_track_relative_reinforcers(
+    matching: ModuleType,
     matching_summary: object,
 ) -> None:
     assert len(matching_summary.conditions) == 4
     for row in matching_summary.conditions:
-        assert sum(row.reinforcers) == 60
+        assert sum(row.reinforcers) == matching.SESSIONS * matching.REINFORCERS == 300
         assert abs(row.relative_responses - row.relative_reinforcers) <= 0.10, row
 
 
