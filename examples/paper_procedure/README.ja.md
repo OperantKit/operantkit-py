@@ -7,7 +7,7 @@
 ## 実行
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/paper_procedure/run.py --doi 10.1016/j.beproc.2004.08.007
 ```
 

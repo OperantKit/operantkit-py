@@ -7,14 +7,14 @@ Reproduces the fixed-interval (FI) pattern described by Ferster and Skinner (195
 ## Run
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/fi_scallop/run.py
 ```
 
 The script runs `FI 60-s` for 30 reinforcers (0.5-s reinforcer) and writes, next to `run.py`:
 
 - `fi_scallop.okl` — the OKL v1 event log
-- `fi_scallop.png` — the cumulative record (`session-analyzer plot fi_scallop.okl --output fi_scallop.png` draws the same figure)
+- `fi_scallop.png` — the cumulative record (`operantkit-analyze plot fi_scallop.okl --output fi_scallop.png` draws the same figure)
 
 `python examples/fi_scallop/run.py --subject poisson` runs the memoryless control instead.
 

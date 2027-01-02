@@ -10,7 +10,7 @@ response. It writes, next to this file:
 - ``drl_irt_histogram.png`` — inter-response time (IRT) histograms of the
   first and last 600 s, with the 10-s interval marked
 - ``drl_irt_cumulative.png`` — the IRT-coded cumulative record (same as
-  ``session-analyzer diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png``)
+  ``operantkit-analyze diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png``)
 
 and prints the share of IRTs at or above 10 s and the response rate in
 the first and last 600 s.

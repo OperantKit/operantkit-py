@@ -1,4 +1,4 @@
-# operantkit
+# operantkit-py
 
 :gb: [English README](README.md)
 
@@ -20,9 +20,9 @@
 - **そのまま本番へ。** 実験箱につないでも、スケジュールの書き方は変わりません。
 
 ```bash
-pip install operantkit
-operant run --schedule "FI 60-s" --output fi60.txt --exit-reinforcers 5
-session-analyzer plot fi60.txt -o fi60.png    # 累積記録
+pip install operantkit-py
+operantkit-py run --schedule "FI 60-s" --output fi60.txt --exit-reinforcers 5
+operantkit-analyze plot fi60.txt -o fi60.png    # 累積記録
 ```
 
 Python 3.11 以上で使えます。`"FI 60-s"` を `"VR 20"` や `"Conc(VI 30-s, VI 60-s, COD=2-s)"` に替えれば、それだけで別の実験です。
@@ -74,7 +74,7 @@ Higa and Simm (2004) の Method 節から取り出した `FI30s` を模擬の被
 | ログを描く・分析する | [session-analyzer →](https://github.com/OperantKit/session-analyzer) | `session_analyzer` |
 | 全部をコマンドで行う | [operantkit-cli →](https://github.com/OperantKit/operantkit-cli) | `operantkit_cli` |
 
-シリアルポートの機器を使うときは `'operantkit[hw-serial]'` を入れます。
+シリアルポートの機器を使うときは `'operantkit-py[hw-serial]'` を入れます。
 
 さらに広げるなら:
 
@@ -90,7 +90,7 @@ Higa and Simm (2004) の Method 節から取り出した `FI30s` を模擬の被
 
 ## 落ちたとき
 
-`operant` は詳細をファイルに残します。[読み方と報告のしかた →](https://github.com/OperantKit/operantkit-cli/blob/main/README.ja.md#落ちたとき)
+`operantkit-py` は詳細をファイルに残します。[読み方と報告のしかた →](https://github.com/OperantKit/operantkit-cli/blob/main/README.ja.md#落ちたとき)
 
 ## 参考文献
 

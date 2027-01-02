@@ -7,7 +7,7 @@ Runs a simple learning model on a reversal procedure used with rats (Bari et al.
 ## Run
 
 ```bash
-pip install operantkit "operantkit-contingency-py[gym]"
+pip install operantkit-py "operantkit-contingency-py[gym]"
 python examples/probabilistic_reversal/run.py
 ```
 

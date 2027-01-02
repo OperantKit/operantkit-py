@@ -7,7 +7,7 @@ Herrnstein（1961）が報告したマッチングの関係を再現する。切
 ## 実行
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/concurrent_vi_matching/run.py
 ```
 

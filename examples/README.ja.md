@@ -7,7 +7,7 @@
 ## 実行
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/<name>/run.py
 ```
 

@@ -7,7 +7,7 @@
 ## 実行
 
 ```bash
-pip install operantkit "operantkit-contingency-py[gym]"
+pip install operantkit-py "operantkit-contingency-py[gym]"
 python examples/probabilistic_reversal/run.py
 ```
 

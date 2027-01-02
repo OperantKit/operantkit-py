@@ -6,7 +6,7 @@ experiment-io ``drive`` → OKL v1 log) and writes, next to this file:
 
 - ``fi_scallop.okl`` — the session event log
 - ``fi_scallop.png`` — the cumulative record (same as
-  ``session-analyzer plot fi_scallop.okl --output fi_scallop.png``)
+  ``operantkit-analyze plot fi_scallop.okl --output fi_scallop.png``)
 
 and prints the quarter-life and within-interval acceleration measures.
 

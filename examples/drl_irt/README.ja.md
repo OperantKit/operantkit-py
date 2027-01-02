@@ -7,7 +7,7 @@ Ferster と Skinner（1957）が記述した低反応率分化強化（DRL）の
 ## 実行
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/drl_irt/run.py
 ```
 
@@ -15,7 +15,7 @@ python examples/drl_irt/run.py
 
 - `drl_irt.okl` — OKL v1 のイベントログ
 - `drl_irt_histogram.png` — 最初の 600 秒と最後の 600 秒の IRT ヒストグラム（10 秒の基準に縦線）
-- `drl_irt_cumulative.png` — IRT で色分けした累積記録（`session-analyzer diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png` でも同じ図になる）
+- `drl_irt_cumulative.png` — IRT で色分けした累積記録（`operantkit-analyze diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png` でも同じ図になる）
 
 `python examples/drl_irt/run.py --subject poisson` は、記憶を持たない 1 Hz の対照の被験体で走らせる。
 

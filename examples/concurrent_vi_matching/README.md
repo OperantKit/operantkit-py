@@ -7,7 +7,7 @@ Reproduces the matching relation reported by Herrnstein (1961): on two concurren
 ## Run
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/concurrent_vi_matching/run.py
 ```
 

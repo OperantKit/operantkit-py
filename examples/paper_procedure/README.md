@@ -7,7 +7,7 @@ Runs the procedure of a published experiment from its DOI. The script looks the 
 ## Run
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/paper_procedure/run.py --doi 10.1016/j.beproc.2004.08.007
 ```
 

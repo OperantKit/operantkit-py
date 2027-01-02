@@ -7,14 +7,14 @@ Ferster と Skinner（1957）が記述した定間隔（FI）スケジュール�
 ## 実行
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/fi_scallop/run.py
 ```
 
 スクリプトは `FI 60-s` を強化 30 回（強化子 0.5 秒）まで走らせ、`run.py` と同じフォルダに次を書く。
 
 - `fi_scallop.okl` — OKL v1 のイベントログ
-- `fi_scallop.png` — 累積記録（`session-analyzer plot fi_scallop.okl --output fi_scallop.png` でも同じ図になる）
+- `fi_scallop.png` — 累積記録（`operantkit-analyze plot fi_scallop.okl --output fi_scallop.png` でも同じ図になる）
 
 `python examples/fi_scallop/run.py --subject poisson` は、記憶を持たない対照の被験体で走らせる。
 

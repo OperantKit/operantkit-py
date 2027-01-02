@@ -7,7 +7,7 @@ Reproduces the direction of the effect of differential reinforcement of low rate
 ## Run
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/drl_irt/run.py
 ```
 
@@ -15,7 +15,7 @@ The script runs `DRL 10-s` for 1800 s of session time (0.5-s reinforcer) and wri
 
 - `drl_irt.okl` — the OKL v1 event log
 - `drl_irt_histogram.png` — IRT histograms of the first and last 600 s, with the 10-s interval marked
-- `drl_irt_cumulative.png` — the IRT-coded cumulative record (`session-analyzer diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png` draws the same figure)
+- `drl_irt_cumulative.png` — the IRT-coded cumulative record (`operantkit-analyze diff-plot drl_irt.okl --threshold 10 --output drl_irt_cumulative.png` draws the same figure)
 
 `python examples/drl_irt/run.py --subject poisson` runs the memoryless 1 Hz control instead.
 

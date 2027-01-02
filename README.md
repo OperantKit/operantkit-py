@@ -1,4 +1,4 @@
-# operantkit
+# operantkit-py
 
 :jp: [日本語版 README](README.ja.md)
 
@@ -20,9 +20,9 @@
 - **The same in the real experiment.** Connect a chamber, and the schedule is written the same way.
 
 ```bash
-pip install operantkit
-operant run --schedule "FI 60-s" --output fi60.txt --exit-reinforcers 5
-session-analyzer plot fi60.txt -o fi60.png    # cumulative record
+pip install operantkit-py
+operantkit-py run --schedule "FI 60-s" --output fi60.txt --exit-reinforcers 5
+operantkit-analyze plot fi60.txt -o fi60.png    # cumulative record
 ```
 
 Python 3.11 or newer. Change `"FI 60-s"` to `"VR 20"` or `"Conc(VI 30-s, VI 60-s, COD=2-s)"`, and you have a different experiment.
@@ -74,7 +74,7 @@ One package for each step. They install together, and each works on its own.
 | Draw and analyze the log | [session-analyzer →](https://github.com/OperantKit/session-analyzer) | `session_analyzer` |
 | Do it all from the command line | [operantkit-cli →](https://github.com/OperantKit/operantkit-cli) | `operantkit_cli` |
 
-For a device on a serial port, install `'operantkit[hw-serial]'`.
+For a device on a serial port, install `'operantkit-py[hw-serial]'`.
 
 To go further:
 
@@ -90,7 +90,7 @@ Which simulated subject follows which law has been examined law by law. [Law sui
 
 ## When the command fails
 
-`operant` leaves a file with the details. [How to read and report it →](https://github.com/OperantKit/operantkit-cli#when-the-command-fails)
+`operantkit-py` leaves a file with the details. [How to read and report it →](https://github.com/OperantKit/operantkit-cli#when-the-command-fails)
 
 ## References
 

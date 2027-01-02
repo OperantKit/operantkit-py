@@ -3,9 +3,9 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "operantkit"
+name = "operantkit-py"
 dynamic = ["version"]
-description = "Meta-package that installs the OperantKit stack: contingency-dsl parser, reinforcement schedule engine, session runner/recorder/analyzer, hardware I/O, and the operant command."
+description = "Meta-package that installs the OperantKit stack: contingency-dsl parser, reinforcement schedule engine, session runner/recorder/analyzer, hardware I/O, and the operantkit-py command."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
@@ -32,10 +32,10 @@ dependencies = [
     "operantkit-contingency-py>=0.1.1,<0.2",
     "operantkit-experiment-core>=0.2,<0.3",
     "operantkit-session-recorder>=0.2,<0.3",
-    "operantkit-session-runner>=0.1.1,<0.2",
-    "operantkit-session-analyzer>=0.1.1,<0.2",
+    "operantkit-session-runner>=0.1.7,<0.2",
+    "operantkit-session-analyzer>=0.1.8,<0.2",
     "operantkit-experiment-io>=0.1.1,<0.2",
-    "operantkit-cli>=0.1.0,<0.2",
+    "operantkit-cli>=0.1.4,<0.2",
 ]
 
 [project.optional-dependencies]

@@ -7,7 +7,7 @@ Each example reproduces the behavioral pattern of a classic experiment with a vi
 ## Run
 
 ```bash
-pip install operantkit
+pip install operantkit-py
 python examples/<name>/run.py
 ```
 
